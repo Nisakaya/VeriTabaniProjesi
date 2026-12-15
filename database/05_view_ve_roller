@@ -1,0 +1,33 @@
+CREATE OR REPLACE VIEW vw_musait_odalar AS
+SELECT o.OdaID, o.OdaNumarasi, o.Kat, ot.TipAdi, ot.Kapasite, ot.TemelFiyat
+FROM Oda o
+INNER JOIN OdaTipi ot ON o.OdaTipiID = ot.OdaTipiID
+WHERE o.Durum = 'bos';
+
+CREATE OR REPLACE VIEW vw_aktif_konaklamalar AS
+SELECT k.KonaklamaID, m.Ad || ' ' || m.Soyad AS MisafirAdSoyad, m.Telefon, o.OdaNumarasi, r.GirisTarihi, r.CikisTarihi, k.GercekGirisZamani
+FROM Konaklama k
+INNER JOIN Rezervasyon r ON k.RezervasyonID = r.RezervasyonID
+INNER JOIN Misafir m ON r.MisafirID = m.MisafirID
+INNER JOIN Oda o ON r.OdaID = o.OdaID
+WHERE k.GercekCikisZamani IS NULL;
+
+CREATE OR REPLACE VIEW vw_gelir_ozeti AS
+SELECT OdemeTuru, COUNT(*) AS IslemSayisi, SUM(Tutar) AS ToplamGelir
+FROM Odeme
+GROUP BY OdemeTuru;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'otel_admin') THEN
+        CREATE ROLE otel_admin;
+    END IF;
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'resepsiyonist') THEN
+        CREATE ROLE resepsiyonist;
+    END IF;
+END
+$$;
+
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO otel_admin;
+GRANT SELECT, UPDATE ON Oda TO resepsiyonist;
+GRANT SELECT, INSERT, UPDATE ON Rezervasyon, Konaklama, Odeme TO resepsiyonist;
